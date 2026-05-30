@@ -1,48 +1,74 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, StyleSheet } from "react-native";
-import UserCard from "../../components/UserCard";
-
-type Usuario = {
-  id: number;
-  name: string;
-  email: string;
-};
+import { addDoc, collection, getDocs } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { Button, FlatList, Text, TextInput, View } from "react-native";
+import { db } from "../services/firebase";
 
 export default function App() {
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [contatos, setContatos] = useState<any[]>([]);
+
+  const contatosRef = collection(db, "contatos");
+
+  async function carregarContatos() {
+    const data = await getDocs(contatosRef);
+
+    setContatos(
+      data.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
+    );
+  }
 
   useEffect(() => {
-    fetch("https://jsonplaceholder.typicode.com/users")
-      .then((res) => res.json())
-      .then((data) => setUsuarios(data))
-      .catch((err) => console.log(err));
+    carregarContatos();
   }, []);
 
+  async function adicionarContato() {
+    if (!name || !email) return;
+
+    await addDoc(contatosRef, {
+      name,
+      email,
+    });
+
+    setName("");
+    setEmail("");
+    carregarContatos();
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.titulo}>Lista de Contatos</Text>
+    <View style={{ padding: 20, marginTop: 40 }}>
+      <Text style={{ fontSize: 20, marginBottom: 10 }}>
+        App Contatos
+      </Text>
+
+      <TextInput
+        placeholder="Nome"
+        value={name}
+        onChangeText={setName}
+        style={{ borderWidth: 1, marginBottom: 10, padding: 5 }}
+      />
+
+      <TextInput
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        style={{ borderWidth: 1, marginBottom: 10, padding: 5 }}
+      />
+
+      <Button title="Adicionar contato" onPress={adicionarContato} />
 
       <FlatList
-        data={usuarios}
-        keyExtractor={(item) => item.id.toString()}
+        data={contatos}
+        keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <UserCard name={item.name} email={item.email} />
+          <Text>
+            {item.name} - {item.email}
+          </Text>
         )}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    marginTop: 40,
-    backgroundColor: "#fff",
-  },
-  titulo: {
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 15,
-  },
-});
